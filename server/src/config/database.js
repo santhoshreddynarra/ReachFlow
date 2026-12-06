@@ -1,12 +1,20 @@
+const path = require('node:path')
+const dotenv = require('dotenv')
 const { Pool } = require('pg')
+
+dotenv.config({ path: path.resolve(__dirname, '../../../.env') })
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL || undefined,
-  host: process.env.PGHOST,
-  port: process.env.PGPORT ? Number(process.env.PGPORT) : undefined,
-  database: process.env.PGDATABASE,
-  user: process.env.PGUSER,
-  password: process.env.PGPASSWORD,
+  connectionTimeoutMillis: 5000,
 })
 
-module.exports = pool
+pool.on('error', (error) => {
+  console.error('Unexpected PostgreSQL pool error:', error.message)
+})
+
+function isDatabaseConfigured() {
+  return Boolean(process.env.DATABASE_URL?.trim())
+}
+
+module.exports = { pool, isDatabaseConfigured }
