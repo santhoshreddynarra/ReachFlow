@@ -53,9 +53,24 @@ Authentication endpoints:
 
 Auth endpoints are rate-limited per process. Multi-instance deployments should configure a shared rate-limit store before scaling out.
 
-## Authentication tests
+## Lead management
 
-The integration suite uses a real PostgreSQL database, not a mock. Create a dedicated test database whose name contains `test`, apply migrations to it, then set `AUTH_TEST_DATABASE_URL` and `AUTH_TEST_JWT_SECRET`. The suite refuses database names without `test` and deletes only the unique test user it creates.
+Apply the pending migrations with `npm run db:migrate` before using lead management. Migration `003_lead_management.sql` adds first and last name, industry, location, and status columns without removing the existing lead name or changing existing rows. Existing names are backfilled where possible, and per-user case-insensitive email uniqueness remains enforced by PostgreSQL.
+
+All lead endpoints require the authenticated HttpOnly session cookie:
+
+- `GET /api/leads?page=1&limit=25&search=...` — list the current user's leads; search matches name, email, and company. Page size defaults to 25 and is capped at 100.
+- `GET /api/leads/:id` — retrieve one owned lead.
+- `POST /api/leads` — create a lead with first name, last name, and email; company, job title, website, industry, location, and notes are optional.
+- `PUT /api/leads/:id` — replace a lead's editable fields.
+- `DELETE /api/leads/:id` — delete an owned lead.
+- `POST /api/leads/import` — import a multipart CSV file using the `file` field.
+
+CSV files must be UTF-8, no larger than 5 MB, and contain at most 2,000 data rows. Required headers are `First Name`, `Last Name`, and `Email`; optional headers are `Company`, `Job Title`, `Website`, `Industry`, `Location`, and `Notes`. Header matching ignores case, spaces, underscores, and hyphens. The response includes imported, skipped, and failed counts plus row-level reasons. Duplicate emails are skipped per user, and invalid rows are reported without preventing valid rows from importing. Lead status currently defaults to `new`.
+
+## Integration tests
+
+The integration suite uses a real PostgreSQL database, not a mock. Create a dedicated test database whose name contains `test`, apply migrations to it, then set `AUTH_TEST_DATABASE_URL` and `AUTH_TEST_JWT_SECRET`. The suite refuses database names without `test` and deletes only the unique test users it creates. Tests cover authentication and lead CRUD, ownership isolation, search, pagination, CSV row reporting, malformed uploads, and upload size limits.
 
 PowerShell example:
 
