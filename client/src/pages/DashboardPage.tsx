@@ -1,51 +1,12 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { AuthApiError } from '../auth/authApi'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
+import WorkspaceLayout from '../components/WorkspaceLayout'
 
 function DashboardPage() {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
-  const [error, setError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
-
-  async function handleLogout() {
-    setSubmitting(true)
-    setError(null)
-
-    try {
-      await logout()
-      navigate('/login', { replace: true })
-    } catch (logoutError) {
-      setError(
-        logoutError instanceof AuthApiError
-          ? logoutError.message
-          : 'We could not end your session. Please try again.',
-      )
-    } finally {
-      setSubmitting(false)
-    }
-  }
+  const { user } = useAuth()
 
   return (
-    <main className="min-h-screen bg-[#f7f8f5] text-[#18201d]">
-      <header className="flex items-center justify-between border-b border-[#e5e8e2] bg-white px-6 py-5 sm:px-12">
-        <div className="flex items-center gap-3 font-semibold tracking-tight">
-          <span className="grid size-9 place-items-center rounded-xl bg-[#244d3b] text-sm text-white">
-            RF
-          </span>
-          <span className="text-lg">ReachFlow</span>
-        </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          disabled={submitting}
-          className="rounded-lg border border-[#dfe5df] px-4 py-2.5 text-sm font-semibold text-[#435148] transition hover:bg-[#f5f7f4] disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {submitting ? 'Signing out…' : 'Sign out'}
-        </button>
-      </header>
-
+    <WorkspaceLayout>
       <section className="mx-auto max-w-5xl px-6 py-14 sm:px-12 sm:py-20">
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#537461]">
           Your workspace
@@ -57,12 +18,6 @@ function DashboardPage() {
           Your ReachFlow account is ready. Your outreach workspace will grow here.
         </p>
 
-        {error && (
-          <p role="alert" className="mt-8 max-w-xl rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
-            {error}
-          </p>
-        )}
-
         <div className="mt-12 rounded-2xl border border-[#e1e6df] bg-white p-7 shadow-sm sm:p-9">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#718078]">
             Account
@@ -70,8 +25,26 @@ function DashboardPage() {
           <p className="mt-3 text-lg font-medium text-[#27352c]">{user?.email}</p>
           <p className="mt-2 text-sm text-[#758078]">Signed in securely to ReachFlow.</p>
         </div>
+
+        <div className="mt-5 flex flex-col gap-4 rounded-2xl border border-[#e1e6df] bg-white p-7 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-9">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#718078]">
+              Get started
+            </p>
+            <h2 className="mt-3 text-xl font-semibold tracking-tight">Build your lead list</h2>
+            <p className="mt-2 text-sm text-[#758078]">
+              Organize your contacts in one place and import a CSV when you are ready.
+            </p>
+          </div>
+          <Link
+            to="/leads"
+            className="shrink-0 rounded-lg bg-[#244d3b] px-5 py-3 text-center text-sm font-semibold text-white transition hover:bg-[#193d2d]"
+          >
+            Open leads
+          </Link>
+        </div>
       </section>
-    </main>
+    </WorkspaceLayout>
   )
 }
 
