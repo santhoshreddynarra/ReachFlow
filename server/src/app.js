@@ -4,6 +4,7 @@ const cors = require('cors')
 const healthRoutes = require('./routes/healthRoutes')
 const authRoutes = require('./routes/authRoutes')
 const leadRoutes = require('./routes/leadRoutes')
+const campaignRoutes = require('./routes/campaignRoutes')
 const errorHandler = require('./middleware/errorHandler')
 const notFound = require('./middleware/notFound')
 
@@ -21,6 +22,7 @@ app.use(express.json({ limit: '16kb' }))
 app.use('/api', healthRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/leads', leadRoutes)
+app.use('/api/campaigns', campaignRoutes)
 app.use(express.static(path.resolve(__dirname, '../../client/dist')))
 app.use((request, response, next) => {
   if (
