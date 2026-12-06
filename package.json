@@ -14,5 +14,8 @@
     "build": "npm run build --workspace client",
     "start": "npm run start --workspace server",
     "db:migrate": "npm run db:migrate --workspace server"
+  },
+  "allowScripts": {
+    "bcrypt@6.0.0": true
   }
 }
