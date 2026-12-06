@@ -34,6 +34,39 @@ npm run db:migrate
 
 The migration runner applies numbered SQL files in `server/migrations` once, records them in `schema_migrations`, and runs each migration transactionally. `GET /api/health/database` checks PostgreSQL connectivity; it returns a clear unavailable response if `DATABASE_URL` is missing or the database cannot be reached. `GET /api/health` only checks the API process.
 
+## Authentication
+
+Set `JWT_SECRET` in the project-root `.env` to a randomly generated value of at least 32 bytes. Generate one locally with:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
+```
+
+Set `CLIENT_ORIGIN` to the frontend origin allowed to make credentialed API requests. It defaults to `http://localhost:5173`; multiple trusted origins can be comma-separated. The API uses an HttpOnly, SameSite=Lax cookie, and adds the Secure attribute when `NODE_ENV=production`. JWTs expire after 15 minutes. Active sessions are recorded in `auth_sessions` so logout revokes the token server-side; the migration adds this table without changing or deleting existing users.
+
+Authentication endpoints:
+
+- `POST /api/auth/register` — validates and creates a user, returning a password-free profile.
+- `POST /api/auth/login` — verifies credentials, issues the HttpOnly cookie and returns a profile.
+- `POST /api/auth/logout` — revokes the current session and clears the cookie.
+- `GET /api/auth/me` — returns the authenticated profile or `401`.
+
+Auth endpoints are rate-limited per process. Multi-instance deployments should configure a shared rate-limit store before scaling out.
+
+## Authentication tests
+
+The integration suite uses a real PostgreSQL database, not a mock. Create a dedicated test database whose name contains `test`, apply migrations to it, then set `AUTH_TEST_DATABASE_URL` and `AUTH_TEST_JWT_SECRET`. The suite refuses database names without `test` and deletes only the unique test user it creates.
+
+PowerShell example:
+
+```powershell
+$env:AUTH_TEST_DATABASE_URL = "postgresql://reachflow_test:<password>@localhost:5432/reachflow_test"
+$env:DATABASE_URL = $env:AUTH_TEST_DATABASE_URL
+$env:AUTH_TEST_JWT_SECRET = (node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))")
+npm run db:migrate
+npm test
+```
+
 ## Development
 
 In one terminal, start the API:
