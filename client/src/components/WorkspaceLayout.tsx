@@ -54,6 +54,9 @@ function WorkspaceLayout({ children }: { children: ReactNode }) {
               <NavLink to="/leads" className={navClass}>
                 Leads
               </NavLink>
+              <NavLink to="/campaigns" className={navClass}>
+                Campaigns
+              </NavLink>
             </nav>
           </div>
           <div className="flex items-center gap-3">

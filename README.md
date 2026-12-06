@@ -68,9 +68,26 @@ All lead endpoints require the authenticated HttpOnly session cookie:
 
 CSV files must be UTF-8, no larger than 5 MB, and contain at most 2,000 data rows. Required headers are `First Name`, `Last Name`, and `Email`; optional headers are `Company`, `Job Title`, `Website`, `Industry`, `Location`, and `Notes`. Header matching ignores case, spaces, underscores, and hyphens. The response includes imported, skipped, and failed counts plus row-level reasons. Duplicate emails are skipped per user, and invalid rows are reported without preventing valid rows from importing. Lead status currently defaults to `new`.
 
+## Campaign management
+
+Apply migrations with `npm run db:migrate` before using campaigns. Migration `004_campaign_management.sql` adds the campaign subject and body fields, supports the `scheduled` status, and adds indexes for user-owned campaign and recipient listings. It is additive and preserves existing campaigns; `archived` remains readable for legacy records.
+
+All campaign endpoints require the authenticated session cookie and are scoped to the logged-in user:
+
+- `GET /api/campaigns?page=1&limit=25&search=...&status=draft` — list campaigns with optional name search and status filter.
+- `GET /api/campaigns/:id` — retrieve an owned campaign and its recipient count.
+- `POST /api/campaigns` — create a campaign with a name, subject, body, and optional description/status.
+- `PUT /api/campaigns/:id` — update an owned campaign.
+- `DELETE /api/campaigns/:id` — delete an owned campaign and its recipient selections.
+- `POST /api/campaigns/:id/recipients` — add 1–100 owned lead IDs. Existing and repeated recipients are skipped, and the response reports added, skipped, and total recipient counts.
+- `GET /api/campaigns/:id/recipients?page=1&limit=25&search=...` — list and search an owned campaign's recipients.
+- `DELETE /api/campaigns/:id/recipients/:recipientId` — remove a recipient from an owned campaign.
+
+The campaign workspace supports draft editing, status filtering, lead search/selection, recipient removal, and campaign deletion. Status values are organizational metadata only: ReachFlow does not send emails or perform scheduling or automated follow-ups.
+
 ## Integration tests
 
-The integration suite uses a real PostgreSQL database, not a mock. Create a dedicated test database whose name contains `test`, apply migrations to it, then set `AUTH_TEST_DATABASE_URL` and `AUTH_TEST_JWT_SECRET`. The suite refuses database names without `test` and deletes only the unique test users it creates. Tests cover authentication and lead CRUD, ownership isolation, search, pagination, CSV row reporting, malformed uploads, and upload size limits.
+The integration suite uses a real PostgreSQL database, not a mock. Create a dedicated test database whose name contains `test`, apply migrations to it, then set `AUTH_TEST_DATABASE_URL` and `AUTH_TEST_JWT_SECRET`. The suite refuses database names without `test` and deletes only the unique test users it creates. Tests cover authentication and lead CRUD, ownership isolation, search, pagination, CSV row reporting, malformed uploads, upload size limits, campaign CRUD, status/search pagination, recipient selection and removal, duplicate handling, and persistence across server listener restarts.
 
 PowerShell example:
 
@@ -118,4 +135,4 @@ The server serves the built client from `client/dist` and handles API requests u
 - `server/src/middleware/` — API error and not-found handling
 - `server/src/routes/` — Express route definitions
 - `server/src/scripts/` — database migration command
-- `server/src/services/` — Reserved for real application services as features are added
+- `server/src/services/` — PostgreSQL-backed application services
