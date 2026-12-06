@@ -1,6 +1,9 @@
 const assert = require('node:assert/strict')
+const { spawn } = require('node:child_process')
 const crypto = require('node:crypto')
 const jwt = require('jsonwebtoken')
+const net = require('node:net')
+const path = require('node:path')
 const { test } = require('node:test')
 
 const authTestDatabaseUrl = process.env.AUTH_TEST_DATABASE_URL
@@ -432,18 +435,86 @@ test('campaign API integration', async (context) => {
       assert.equal((await otherRecipients.json()).pagination.total, 0)
     })
 
-    await context.test('retains campaign data after restarting the API listener', async () => {
+    await context.test('retains campaign data after restarting the API process', async () => {
       await stopServer()
-      baseUrl = await startServer()
-
-      const response = await request(`/api/campaigns/${primaryCampaignId}`, {
-        headers: authHeaders(),
+      const portProbe = net.createServer()
+      await new Promise((resolve, reject) => {
+        portProbe.once('error', reject)
+        portProbe.listen(0, '127.0.0.1', resolve)
       })
-      assert.equal(response.status, 200)
-      const campaign = (await response.json()).campaign
-      assert.equal(campaign.name, 'Autumn outreach revised')
-      assert.equal(campaign.status, 'paused')
-      assert.equal(campaign.recipientCount, 1)
+      const port = portProbe.address().port
+      await new Promise((resolve, reject) =>
+        portProbe.close((error) => (error ? reject(error) : resolve())),
+      )
+
+      const restartedServer = spawn(
+        process.execPath,
+        [path.join(__dirname, '..', 'src', 'index.js')],
+        {
+          env: {
+            ...process.env,
+            DATABASE_URL: authTestDatabaseUrl,
+            JWT_SECRET: authTestSecret,
+            NODE_ENV: 'test',
+            PORT: String(port),
+          },
+          stdio: 'ignore',
+        },
+      )
+      let startupError
+      restartedServer.once('error', (error) => {
+        startupError = error
+      })
+      baseUrl = `http://127.0.0.1:${port}`
+
+      try {
+        let response
+        for (let attempt = 0; attempt < 50; attempt += 1) {
+          if (startupError) {
+            throw startupError
+          }
+          if (restartedServer.exitCode !== null) {
+            throw new Error(
+              `Restarted API process exited with code ${restartedServer.exitCode}.`,
+            )
+          }
+
+          try {
+            response = await request(`/api/campaigns/${primaryCampaignId}`, {
+              headers: authHeaders(),
+            })
+            break
+          } catch (error) {
+            if (!(error instanceof TypeError)) {
+              throw error
+            }
+            await new Promise((resolve) => setTimeout(resolve, 100))
+          }
+        }
+
+        assert.ok(response, 'Restarted API process did not become available.')
+        assert.equal(response.status, 200)
+        const campaign = (await response.json()).campaign
+        assert.equal(campaign.name, 'Autumn outreach revised')
+        assert.equal(campaign.status, 'paused')
+        assert.equal(campaign.recipientCount, 1)
+      } finally {
+        if (restartedServer.exitCode === null && restartedServer.signalCode === null) {
+          const processExited = new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => {
+              restartedServer.kill('SIGKILL')
+              reject(new Error('Restarted API process did not shut down.'))
+            }, 5000)
+            restartedServer.once('exit', () => {
+              clearTimeout(timeout)
+              resolve()
+            })
+          })
+          restartedServer.kill('SIGTERM')
+          await processExited
+        }
+        baseUrl = await startServer()
+      }
     })
 
     await context.test('deletes an owned campaign and cascades recipient rows', async () => {
