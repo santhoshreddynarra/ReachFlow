@@ -20,6 +20,25 @@ app.use(express.json({ limit: '16kb' }))
 app.use('/api', healthRoutes)
 app.use('/api/auth', authRoutes)
 app.use(express.static(path.resolve(__dirname, '../../client/dist')))
+app.use((request, response, next) => {
+  if (
+    request.method !== 'GET' ||
+    request.path === '/api' ||
+    request.path.startsWith('/api/') ||
+    !request.accepts('html')
+  ) {
+    return next()
+  }
+
+  return response.sendFile(
+    path.resolve(__dirname, '../../client/dist/index.html'),
+    (error) => {
+      if (error) {
+        next(error)
+      }
+    },
+  )
+})
 app.use(notFound)
 app.use(errorHandler)
 
